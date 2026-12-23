@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.NameValuePair;
 import org.apache.http.auth.AuthScope;
@@ -43,6 +44,7 @@ import java.io.OutputStream;
 import java.net.ConnectException;
 import java.net.URISyntaxException;
 import java.util.*;
+import java.util.concurrent.Semaphore;
 
 /**
  * @author Antonio Fabregat <fabregat@ebi.ac.uk>
@@ -52,9 +54,9 @@ import java.util.*;
 @RequestMapping(value = "/report")
 public class ReportController {
 
-    private static final Object REPORT_SEMAPHORE = new Object();
-    private static long REPORT_COUNT = 0L;
     private static final int ALLOWED_CONCURRENT_REPORTS = 2;
+    // Fair, so reports are made in the order they were asked for.
+    private static final Semaphore REPORT_SLOTS = new Semaphore(ALLOWED_CONCURRENT_REPORTS, true);
 
     @Value("${report.url:http://localhost:8080}")
     private String reportURL;
@@ -100,14 +102,10 @@ public class ReportController {
                                   @Parameter(schema = @Schema(description = "Diagram Color Profile", example = "Barium Lithium", allowableValues = {"Cooper", "Cooper Plus", "Barium Lithium", "Calcium Salts"}))
                                   @RequestParam(value = "fireworksProfile", defaultValue = "Barium Lithium", required = false) String fireworksProfile,
                                   HttpServletRequest request, HttpServletResponse response) throws InterruptedException {
-        long waitingTime = 0L;
-        synchronized (REPORT_SEMAPHORE) {
-            if (++REPORT_COUNT > ALLOWED_CONCURRENT_REPORTS) {
-                long waitStart = System.currentTimeMillis();
-                REPORT_SEMAPHORE.wait();
-                waitingTime = System.currentTimeMillis() - waitStart;
-            }
-        }
+        // Taken before the try: a request interrupted while it waits holds no slot, so releases none.
+        long waitStart = System.currentTimeMillis();
+        REPORT_SLOTS.acquire();
+        long waitingTime = System.currentTimeMillis() - waitStart;
         try {
             Species s = ReactomeGraphCore.getService(SpeciesService.class).getSpecies(species);
             if (s == null) throw new ResourceNotFoundException();
@@ -133,20 +131,20 @@ public class ReportController {
 
             Map<String, String> map = getReportInformation(request);
             doAsyncSearchReport(map.get("ip-address"), waitingTime, reportTime, number, map.get("user-agent"));
-        } catch (PdfException | IllegalStateException e) {
-            logger.error(String.format("_REPORT_ format:PDF token:%s PDF_Generation_Failed", token), e);
-            try { response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Failed to generate PDF report"); } catch (IOException ignored) {}
+        } catch (PdfException | IllegalStateException | AnalysisExporterException e) {
+            // Nothing has been written to the response yet: the service's exception handler answers
+            // its 500, in its usual error format. The token itself is not logged, only a short hash.
+            logger.error(String.format("_REPORT_ format:PDF token-sha256:%s PDF_Generation_Failed", tokenHash(token)), e);
+            throw new RuntimeException("The PDF report could not be made", e);
         } catch (IOException e) {
             logger.debug(String.format("_REPORT_ format:PDF token:%s User_Closed_Connection", token));
-        } catch (AnalysisExporterException e) {
-            logger.error(String.format("_REPORT_ format:PDF token:%s Export_Failed", token), e);
-            try { response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Failed to generate PDF report"); } catch (IOException ignored) {}
         } finally {
-            synchronized (REPORT_SEMAPHORE) {
-                REPORT_COUNT--;
-                REPORT_SEMAPHORE.notify();
-            }
+            REPORT_SLOTS.release();
         }
+    }
+
+    private static String tokenHash(String token) {
+        return DigestUtils.sha256Hex(token).substring(0, 8);
     }
 
     @Autowired
