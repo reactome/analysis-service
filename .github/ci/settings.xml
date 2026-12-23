@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  CI's Maven settings. The Reactome snapshots this build needs (the parent POM
+  and BOM, graph-core, analysis-core, analysis-report) are built from pinned
+  commits by the workflow, never downloaded: a snapshot repository serves
+  whatever was published last under a version, and the parent POM has already
+  been republished once under the same version. So every snapshot repository the
+  POMs name is blocked here, and a snapshot that is not built from source fails
+  the build instead of being fetched. Needs Maven 3.8.1 or later.
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+    <mirrors>
+        <mirror>
+            <id>no-snapshot-repositories</id>
+            <name>Snapshot repositories, blocked</name>
+            <mirrorOf>nexus-ebi-snapshot-repo,pst-snapshots,spring-snapshot</mirrorOf>
+            <url>https://snapshots.invalid/</url>
+            <blocked>true</blocked>
+        </mirror>
+    </mirrors>
+</settings>

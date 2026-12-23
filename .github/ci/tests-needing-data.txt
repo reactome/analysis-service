@@ -1,0 +1,21 @@
+# Tests CI does not run, passed to Surefire as its excludesFile.
+#
+# Each of these extends AppTests, a @SpringBootTest that starts the whole
+# service: the analysis data file (analysis.bin) loaded at start-up, a Neo4j
+# graph database, and the settings filled in from a local Maven profile at
+# build time (mail, folders, the graph's credentials). CI has none of them, so
+# each test fails while the application context loads, before its first
+# request. They are compiled in CI (a test that no longer compiles fails the
+# build), and run where the data and database are.
+#
+# A test that needs none of this is not listed here, and CI runs it. Take a
+# test off this list once it can run without them.
+org/reactome/server/analysis/service/controller/DatabaseControllerTest.java
+org/reactome/server/analysis/service/controller/DownloadControllerTest.java
+org/reactome/server/analysis/service/controller/IdentifierControllerTest.java
+org/reactome/server/analysis/service/controller/IdentifiersControllerTest.java
+org/reactome/server/analysis/service/controller/ImporterControllerTest.java
+org/reactome/server/analysis/service/controller/MappingControllerTest.java
+org/reactome/server/analysis/service/controller/ReportControllerTest.java
+org/reactome/server/analysis/service/controller/SpeciesControllerTest.java
+org/reactome/server/analysis/service/controller/TokenControllerTest.java
