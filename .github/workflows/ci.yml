@@ -84,11 +84,15 @@ jobs:
 
       # The libraries' own tests are their repositories' business, and need a
       # graph database or the analysis data: only their main code is built.
+      # graph-core names reactome-base, a private repository, as a test
+      # dependency only; the release on Maven Central stands in for it so the
+      # build resolves. It is not on the compile classpath, so graph-core's jar
+      # is the same either way.
       - name: Build the pinned Reactome libraries
         run: |
           mvn install -f .pinned/reactome-parent/boms/pom.xml
           mvn install -f .pinned/reactome-parent/parents/reactome-parent/pom.xml
-          mvn install -Dmaven.test.skip=true -f .pinned/graph-core/pom.xml
+          mvn install -Dmaven.test.skip=true -Dreactome.reactome-base.version=2.0.0 -f .pinned/graph-core/pom.xml
           mvn install -Dmaven.test.skip=true -f .pinned/analysis-core/pom.xml
           mvn install -Dmaven.test.skip=true -f .pinned/analysis-report/pom.xml
 
