@@ -1,0 +1,140 @@
+name: Build and test
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A pull request's newer push replaces its older run; runs on main all finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The Reactome libraries this service builds with are -SNAPSHOT versions, and
+  # a snapshot repository serves whatever was published last under a version
+  # (the parent POM has already been republished once under 1.0.5-SNAPSHOT).
+  # So each is built here from source at a pinned commit, and every repository
+  # but the named release ones is blocked (.github/ci/settings.xml): a snapshot
+  # not built from source fails the build instead of being downloaded.
+  #
+  # reactome-parent 1.0.5-SNAPSHOT, with reactome-bom 1.0.5-SNAPSHOT
+  REACTOME_PARENT_COMMIT: 7713e0c5d5335b3e55518c17cfb89b54e9c14b3b
+  # graph-core 3.0.0-SNAPSHOT
+  GRAPH_CORE_COMMIT: 62aef35d7a89403b8a8800dc004d8de62f847aee
+  # analysis-core 3.6.0-SNAPSHOT
+  ANALYSIS_CORE_COMMIT: 74e3ffe3365a4f739ebb5e68177d96a3d735e36c
+  # analysis-report 1.4.0-SNAPSHOT
+  ANALYSIS_REPORT_COMMIT: 67062e702b4e83092738f2f108b216ac975fb58f
+  # Read by Maven 3.9 on every run (the version is checked below). Maven Central
+  # answers a busy client 429, and shared runners often are one: retry for
+  # longer than Maven's default.
+  MAVEN_ARGS: >-
+    --batch-mode --no-transfer-progress
+    -Daether.connector.http.retryHandler.count=6
+    -Daether.connector.http.retryHandler.interval=10000
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # Maven and the JDK pinned by digest: Maven 3.9.16 on Temurin 11.
+    container:
+      image: maven:3.9.16-eclipse-temurin-11@sha256:7bb84a451705605a47d24eb844d4d9ab03e33e131a507db76aafe25db3907f64
+    steps:
+      - name: Check the Maven version
+        run: |
+          version=$(mvn --version | sed -n 's/^Apache Maven \([0-9][0-9.]*\).*/\1/p')
+          case "$version" in
+            3.9.*) echo "Maven $version" ;;
+            *) echo "Maven 3.9 expected, found '$version'" >&2; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /root/.m2/repository
+          key: maven-${{ hashFiles('pom.xml', '.github/workflows/ci.yml') }}
+          restore-keys: maven-
+
+      # Nothing Reactome from an earlier run's cache: every Reactome snapshot
+      # this build uses is built below.
+      - name: Clear cached Reactome artifacts
+        run: rm -rf /root/.m2/repository/org/reactome
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: reactome/reactome-parent
+          ref: ${{ env.REACTOME_PARENT_COMMIT }}
+          path: .pinned/reactome-parent
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: reactome/graph-core
+          ref: ${{ env.GRAPH_CORE_COMMIT }}
+          path: .pinned/graph-core
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: reactome/analysis-core
+          ref: ${{ env.ANALYSIS_CORE_COMMIT }}
+          path: .pinned/analysis-core
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: reactome/analysis-report
+          ref: ${{ env.ANALYSIS_REPORT_COMMIT }}
+          path: .pinned/analysis-report
+          persist-credentials: false
+
+      # The libraries' own tests are their repositories' business, and need a
+      # graph database or the analysis data: only their main code is built.
+      # graph-core names reactome-base, a private repository, as a test
+      # dependency only; the release on Maven Central stands in for it so the
+      # build resolves. It is not on the compile classpath, so graph-core's jar
+      # is the same either way.
+      - name: Build the pinned Reactome libraries
+        run: |
+          settings="$GITHUB_WORKSPACE/.github/ci/settings.xml"
+          mvn --settings "$settings" install -f .pinned/reactome-parent/boms/pom.xml
+          mvn --settings "$settings" install -f .pinned/reactome-parent/parents/reactome-parent/pom.xml
+          mvn --settings "$settings" install -Dmaven.test.skip=true -Dreactome.reactome-base.version=2.0.0 -f .pinned/graph-core/pom.xml
+          mvn --settings "$settings" install -Dmaven.test.skip=true -f .pinned/analysis-core/pom.xml
+          mvn --settings "$settings" install -Dmaven.test.skip=true -f .pinned/analysis-report/pom.xml
+
+      # Compiles the service and its tests, runs every test that can run
+      # without the analysis data and a graph database (the others, and why,
+      # are in .github/ci/tests-needing-data.txt), and packages the war.
+      - name: Build and test analysis-service
+        run: |
+          mvn --settings "$GITHUB_WORKSPACE/.github/ci/settings.xml" verify \
+            -Dsurefire.excludesFile=.github/ci/tests-needing-data.txt
+
+      # The war carries exactly the snapshots built above, byte for byte.
+      - name: Check the war's Reactome snapshots
+        run: |
+          set -eu
+          war=target/AnalysisService.war
+          expected='WEB-INF/lib/analysis-core-3.6.0-SNAPSHOT.jar
+          WEB-INF/lib/analysis-report-1.4.0-SNAPSHOT.jar
+          WEB-INF/lib/graph-core-3.0.0-SNAPSHOT.jar'
+          actual=$(jar -tf "$war" | grep -- '-SNAPSHOT' | sort)
+          if [ "$actual" != "$(printf '%s\n' "$expected" | sed 's/^ *//')" ]; then
+            printf 'Snapshots in the war:\n%s\n' "$actual" >&2
+            exit 1
+          fi
+          mkdir -p target/war-check
+          (cd target/war-check && jar -xf ../AnalysisService.war \
+            WEB-INF/lib/graph-core-3.0.0-SNAPSHOT.jar \
+            WEB-INF/lib/analysis-core-3.6.0-SNAPSHOT.jar \
+            WEB-INF/lib/analysis-report-1.4.0-SNAPSHOT.jar)
+          cmp target/war-check/WEB-INF/lib/graph-core-3.0.0-SNAPSHOT.jar .pinned/graph-core/target/graph-core.jar
+          cmp target/war-check/WEB-INF/lib/analysis-core-3.6.0-SNAPSHOT.jar .pinned/analysis-core/target/analysis-core.jar
+          cmp target/war-check/WEB-INF/lib/analysis-report-1.4.0-SNAPSHOT.jar .pinned/analysis-report/target/analysis-report-1.4.0-SNAPSHOT.jar
