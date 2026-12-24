@@ -4,6 +4,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.ClassPathBeanDefinitionScanner;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.stereotype.Controller;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
@@ -11,6 +12,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.support.GenericWebApplicationContext;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -36,7 +39,8 @@ public class ReportRouteGoneTest {
         ClassPathBeanDefinitionScanner scanner = new ClassPathBeanDefinitionScanner(context, false);
         scanner.setIncludeAnnotationConfig(false);
         scanner.addIncludeFilter(new AnnotationTypeFilter(Controller.class));
-        scanner.scan("org.reactome.server.analysis.service");
+        // Every package the application scans, libraries included.
+        scanner.scan("org.reactome.server");
         context.registerBean(RequestMappingHandlerMapping.class);
         context.refresh();
         mockMvc = MockMvcBuilders.webAppContextSetup(context).build();
@@ -53,8 +57,11 @@ public class ReportRouteGoneTest {
         RequestMappingHandlerMapping mapping = context.getBean(RequestMappingHandlerMapping.class);
         assertTrue(mapping.getHandlerMethods().keySet().stream()
                 .anyMatch(info -> info.getPatternValues().stream().anyMatch(p -> p.startsWith("/token/"))));
+        // No route anywhere makes a report: none names one, ends in .pdf or produces a PDF.
         assertFalse(mapping.getHandlerMethods().keySet().stream()
-                .anyMatch(info -> info.getPatternValues().stream().anyMatch(p -> p.startsWith("/report"))));
+                .anyMatch(info -> info.getPatternValues().stream()
+                        .anyMatch(p -> p.toLowerCase(Locale.ROOT).contains("report") || p.toLowerCase(Locale.ROOT).endsWith(".pdf"))
+                        || info.getProducesCondition().getProducibleMediaTypes().contains(MediaType.APPLICATION_PDF)));
     }
 
     @Test

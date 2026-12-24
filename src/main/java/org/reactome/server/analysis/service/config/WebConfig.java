@@ -20,6 +20,7 @@ import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.List;
+import java.util.Locale;
 
 // adding this property source to fix problems when application starts and it could not resolve placeholder 'spring.neo4j.uri' in value "${spring.neo4j.uri}"
 @PropertySource("classpath:application.properties")
@@ -31,6 +32,16 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Value("${analysis.data.tmp}")
     String analysisDataTmpPath;
+
+    /**
+     * The service runs with an English default locale: identifiers are upper-cased, and the
+     * parser's messages and the tokens' dates are formatted, with the default locale. The PDF
+     * report's library set it when it was created at startup; this keeps it now that the report
+     * is gone.
+     */
+    public WebConfig() {
+        Locale.setDefault(Locale.ENGLISH);
+    }
 
     @Override
     public void configureMessageConverters(List<HttpMessageConverter<?>> converters) {
