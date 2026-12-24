@@ -41,7 +41,7 @@ public class AppTests {
 
     /**
      * Generate a token which is going to be used in DownloadControllerTest,ImporterControllerTest
-     * ReportControllerTest,TokenControllerTest
+     * TokenControllerTest
      * <p>
      * Use @Before annotation to execute before each test
      *
