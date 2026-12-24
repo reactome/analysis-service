@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   CI's Maven settings. The Reactome snapshots this build needs (the parent POM
-  and BOM, graph-core, analysis-core, analysis-report) are built from pinned
+  and BOM, graph-core, analysis-core) are built from pinned
   commits by the workflow, never downloaded: a snapshot repository serves
   whatever was published last under a version, and the parent POM has already
   been republished once under the same version.
@@ -10,11 +10,7 @@
   by a clean build:
   - central, central_1: Maven Central;
   - nexus-ebi-repo: EBI's public release group (Reactome's released libraries:
-    diagram-exporter, diagram-reader, fireworks-exporter, reactome-utils, and
-    the released parent POMs they name);
-  - biopax-repo (www.biopax.org): libsbgn 0.2, for analysis-report;
-  - aspose-maven-repository (artifact.aspose.com): aspose-slides 21.9, which
-    diagram-exporter names.
+    reactome-utils, and the released parent POMs they name).
   A snapshot that is not built from source, or an artifact from any other
   repository, fails the build instead of being fetched. Needs Maven 3.8.1 or
   later.
@@ -26,7 +22,7 @@
         <mirror>
             <id>only-named-release-repositories</id>
             <name>Every repository but the named release ones, blocked</name>
-            <mirrorOf>*,!central,!central_1,!nexus-ebi-repo,!biopax-repo,!aspose-maven-repository</mirrorOf>
+            <mirrorOf>*,!central,!central_1,!nexus-ebi-repo</mirrorOf>
             <url>https://blocked.invalid/</url>
             <blocked>true</blocked>
         </mirror>

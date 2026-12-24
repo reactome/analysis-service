@@ -61,13 +61,11 @@
     </logger>
 
     <logger name="org.neo4j" level="ERROR" /> <!-- Remove neo4j info logging. It prints user credentials -->
-    <logger name="org.reactome.server.tools.analysis.report" level="ERROR" />
     <logger name="ch.qos.logback" level="ERROR" />
     <!--<logger name="org.apache.xml.security" level="ERROR" />-->
     <logger name="org.springframework" level="ERROR" />
     <logger name="org.reflections" level="WARN" />
     <logger name="springfox.documentation" level="WARN" />
-    <logger name="com.itextpdf.io.exceptions.IOException" level="OFF"/>
 
     <!--Root logger will log all messages to file that are not caught by other loggers-->
     <root level="INFO">

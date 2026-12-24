@@ -16,6 +16,5 @@ org/reactome/server/analysis/service/controller/IdentifierControllerTest.java
 org/reactome/server/analysis/service/controller/IdentifiersControllerTest.java
 org/reactome/server/analysis/service/controller/ImporterControllerTest.java
 org/reactome/server/analysis/service/controller/MappingControllerTest.java
-org/reactome/server/analysis/service/controller/ReportControllerTest.java
 org/reactome/server/analysis/service/controller/SpeciesControllerTest.java
 org/reactome/server/analysis/service/controller/TokenControllerTest.java

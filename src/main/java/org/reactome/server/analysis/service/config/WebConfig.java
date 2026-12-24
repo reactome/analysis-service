@@ -9,12 +9,9 @@ import org.reactome.server.analysis.service.handler.FileDeletorScheduler;
 import org.reactome.server.analysis.service.handler.HandlerExceptionResolverImpl;
 import org.reactome.server.analysis.service.helper.AnalysisHelper;
 import org.reactome.server.analysis.service.helper.FileCheckerController;
-import org.reactome.server.analysis.service.utils.ReactomeGraphConfig;
-import org.reactome.server.tools.analysis.report.AnalysisReport;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.DependsOn;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
@@ -103,24 +100,5 @@ public class WebConfig implements WebMvcConfigurer {
     @Bean
     public FileDeletorScheduler fileDeletorScheduler() {
         return new FileDeletorScheduler();
-    }
-
-
-    @Bean
-    public ReactomeGraphConfig graphCore(@Value("${spring.neo4j.uri}") String uri,
-                                         @Value("${spring.data.neo4j.database}") String database,
-                                         @Value("${spring.neo4j.authentication.username}") String userName,
-                                         @Value("${spring.neo4j.authentication.password}") String password) {
-        return new ReactomeGraphConfig(uri, userName, password, database);
-    }
-
-    @Bean
-    @DependsOn({"graphCore"})
-    public AnalysisReport analysisReport(@Value("${diagram.json.folder}") String diagramPath,
-                                         @Value("${ehld.folder}") String ehldPath,
-                                         @Value("${fireworks.json.folder}") String fireworksPath,
-                                         @Value("${analysis.data.tmp}") String analysisDataTmpPath,
-                                         @Value("${svg.summary.file}") String svgSummary) {
-        return new AnalysisReport(diagramPath, ehldPath, fireworksPath, analysisDataTmpPath, svgSummary);
     }
 }

@@ -29,8 +29,6 @@ env:
   GRAPH_CORE_COMMIT: 62aef35d7a89403b8a8800dc004d8de62f847aee
   # analysis-core 3.6.0-SNAPSHOT
   ANALYSIS_CORE_COMMIT: 74e3ffe3365a4f739ebb5e68177d96a3d735e36c
-  # analysis-report 1.4.0-SNAPSHOT
-  ANALYSIS_REPORT_COMMIT: 67062e702b4e83092738f2f108b216ac975fb58f
   # Read by Maven 3.9 on every run (the version is checked below). Maven Central
   # answers a busy client 429, and shared runners often are one: retry for
   # longer than Maven's default.
@@ -87,12 +85,6 @@ jobs:
           ref: ${{ env.ANALYSIS_CORE_COMMIT }}
           path: .pinned/analysis-core
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: reactome/analysis-report
-          ref: ${{ env.ANALYSIS_REPORT_COMMIT }}
-          path: .pinned/analysis-report
-          persist-credentials: false
 
       # The libraries' own tests are their repositories' business, and need a
       # graph database or the analysis data: only their main code is built.
@@ -107,7 +99,6 @@ jobs:
           mvn --settings "$settings" install -f .pinned/reactome-parent/parents/reactome-parent/pom.xml
           mvn --settings "$settings" install -Dmaven.test.skip=true -Dreactome.reactome-base.version=2.0.0 -f .pinned/graph-core/pom.xml
           mvn --settings "$settings" install -Dmaven.test.skip=true -f .pinned/analysis-core/pom.xml
-          mvn --settings "$settings" install -Dmaven.test.skip=true -f .pinned/analysis-report/pom.xml
 
       # Compiles the service and its tests, runs every test that can run
       # without the analysis data and a graph database (the others, and why,
@@ -123,7 +114,6 @@ jobs:
           set -eu
           war=target/AnalysisService.war
           expected='WEB-INF/lib/analysis-core-3.6.0-SNAPSHOT.jar
-          WEB-INF/lib/analysis-report-1.4.0-SNAPSHOT.jar
           WEB-INF/lib/graph-core-3.0.0-SNAPSHOT.jar'
           actual=$(jar -tf "$war" | grep -- '-SNAPSHOT' | sort)
           if [ "$actual" != "$(printf '%s\n' "$expected" | sed 's/^ *//')" ]; then
@@ -133,8 +123,6 @@ jobs:
           mkdir -p target/war-check
           (cd target/war-check && jar -xf ../AnalysisService.war \
             WEB-INF/lib/graph-core-3.0.0-SNAPSHOT.jar \
-            WEB-INF/lib/analysis-core-3.6.0-SNAPSHOT.jar \
-            WEB-INF/lib/analysis-report-1.4.0-SNAPSHOT.jar)
+            WEB-INF/lib/analysis-core-3.6.0-SNAPSHOT.jar)
           cmp target/war-check/WEB-INF/lib/graph-core-3.0.0-SNAPSHOT.jar .pinned/graph-core/target/graph-core.jar
           cmp target/war-check/WEB-INF/lib/analysis-core-3.6.0-SNAPSHOT.jar .pinned/analysis-core/target/analysis-core.jar
-          cmp target/war-check/WEB-INF/lib/analysis-report-1.4.0-SNAPSHOT.jar .pinned/analysis-report/target/analysis-report-1.4.0-SNAPSHOT.jar
